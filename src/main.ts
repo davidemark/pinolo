@@ -1,9 +1,10 @@
 import app from './app.ts'
+import { env } from './common/config/env.ts'
+import './modules/telegram/telegram.bot.ts'
 
 const start = async () => {
   try {
-	const port = process.env.PORT ? parseInt(process.env.PORT) : 3000
-    await app.listen({ port, host: '0.0.0.0' })
+    await app.listen({ port: env.PORT, host: '0.0.0.0' })
   } catch (err) {
     app.log.error(err)
     process.exit(1)

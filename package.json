@@ -12,7 +12,7 @@
 	"keywords": [],
 	"author": "",
 	"license": "ISC",
-	"type": "commonjs",
+	"type": "module",
 	"devDependencies": {
 		"@types/node": "^26.0.0",
 		"drizzle-kit": "^0.31.10",
@@ -22,7 +22,9 @@
 	"dependencies": {
 		"drizzle-orm": "^0.45.2",
 		"fastify": "^5.8.5",
+		"ollama": "^0.6.3",
 		"postgres": "^3.4.9",
+		"telegraf": "^4.16.3",
 		"zod": "^4.4.3"
 	}
 }

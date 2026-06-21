@@ -24,3 +24,7 @@ curl -X PATCH http://localhost:3000/notes/280e89aa-08dd-4f9a-8e53-8c32de6ec961 \
   -d '{"title": "titolo aggiornato"}'
 
 curl -X DELETE http://localhost:3000/notes/280e89aa-08dd-4f9a-8e53-8c32de6ec961
+
+docker-compose exec postgres psql -U myuser -d mydb -c "INSERT INTO telegram_users (chat_id, username) VALUES (mychatid, 'myusername');"
+
+npx tsx --env-file=.env src/scripts/bot-info.ts
