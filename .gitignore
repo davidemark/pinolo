@@ -2,3 +2,4 @@ node_modules/
 dist/
 .env
 drizzle/migrations/
+CLAUDE.md
