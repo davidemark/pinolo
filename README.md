@@ -101,3 +101,7 @@ A `GET /health` endpoint returns `{"status": "ok"}`.
 - Tool arguments coming from the model are not validated yet.
 - There are no automated tests. `src/scripts/test-tool-calling.ts` sends one request to check how the model answers.
 - Answer quality depends on the model you run locally.
+
+## License
+
+Released under the MIT License. See the LICENSE file.
