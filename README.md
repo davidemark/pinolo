@@ -1,41 +1,71 @@
 # Pinolo
 
-A personal Telegram assistant with a REST API backend. Message it in natural language and it turns your request into structured actions — starting with note-taking, built to grow into more tools over time.
+A personal Telegram assistant. You write to it in natural language, and it turns the message into an action. The language model runs locally through [Ollama](https://ollama.com/), so the messages are processed on your own machine.
+
+**Status:** early development. There is one action so far (creating a note). The project is a testbed for the stack and for comparing local and cloud models; no comparison results are published here yet.
+
+## Why it exists
+
+It was built to learn TypeScript properly and to compare local models with cloud models on three points: cost, privacy and how well each one handles tool-calling for tasks of different complexity.
 
 ## How it works
 
-- A [Telegraf](https://telegraf.js.org/) bot listens for messages from an allow-listed set of Telegram users (checked against a `telegram_users` table before anything else runs).
-- Each message is handed to a local LLM via [Ollama](https://ollama.com/), using tool-calling: the model decides whether the message maps to an action (e.g. "create a note called X with Y") and, if so, which tool to call and with what arguments.
-- Tool calls are executed against the same service layer that powers the REST API, so the bot and the HTTP API share one source of truth.
+- A [Telegraf](https://telegraf.js.org/) bot answers only the chats listed in the `telegram_users` table, checked before anything else runs.
+- Each message goes to a local model through Ollama, together with the list of available tools. If the model calls a tool, the app runs it with the arguments the model chose. Today the only tool is `create_note`.
+- The tool runs through the same notes service that the REST API uses, so the bot and the API share one data layer.
 - A [Fastify](https://fastify.dev/) server exposes a plain REST API (`/notes`) for the same data, independent of Telegram.
 
 ## Stack
 
-- **Runtime:** Node.js, TypeScript
+- **Runtime:** Node.js, TypeScript (ES modules, run with `tsx`)
 - **HTTP:** Fastify
 - **Bot:** Telegraf (Telegram Bot API)
-- **AI:** Ollama (local LLM, tool-calling)
-- **Database:** PostgreSQL via Drizzle ORM
-- **Validation:** Zod
-- **Dev tooling:** tsx (dev watch), drizzle-kit (migrations)
+- **AI:** Ollama client, local models with tool-calling
+- **Database:** PostgreSQL with Drizzle ORM
+- **Validation:** Zod for the environment variables and the request bodies
+
+## Architecture
+
+- `src/main.ts` starts the HTTP server and loads the bot.
+- `src/modules/notes/` holds the routes, the service and the schema of the notes. This is where note logic lives.
+- `src/modules/ai/` sends the message and the tool list to Ollama, then runs the tool the model chose.
+- `src/modules/telegram/` holds the bot and the check against the `telegram_users` table.
+- `src/common/` holds the environment validation and the database client.
 
 ## Getting started
+
+You need Node.js, Docker (for PostgreSQL) and [Ollama](https://ollama.com/) with the model you want to use.
 
 ```bash
 npm install
 
-# copy and fill in DATABASE_URL, TELEGRAM_BOT_TOKEN, AI_MODEL, PORT
+# copy .env.example to .env and fill in the values
 cp .env.example .env
 
-# start Postgres (see docker-compose.yml)
+# start PostgreSQL
 docker compose up -d
 
-# generate and run migrations
+# generate and run the migrations
 npm run db:generate
 npm run db:migrate
 
-# start the API + bot in watch mode
+# start the API and the bot in watch mode
 npm run dev
+```
+
+`.env` needs `DATABASE_URL`, `TELEGRAM_BOT_TOKEN` and `AI_MODEL` (the name of the Ollama model, which must already be pulled). `PORT` defaults to 3000.
+
+To let a Telegram chat use the bot, add its chat ID to the table:
+
+```bash
+docker compose exec postgres psql -U myuser -d mydb -c \
+  "INSERT INTO telegram_users (chat_id, username) VALUES (<chat_id>, '<username>');"
+```
+
+To check which bot the token belongs to:
+
+```bash
+npx tsx --env-file=.env src/scripts/bot-info.ts
 ```
 
 ## REST API
@@ -44,7 +74,7 @@ npm run dev
 # create a note
 curl -X POST http://localhost:3000/notes \
   -H "Content-Type: application/json" \
-  -d '{"title": "prima nota", "content": "ciao pinolo"}'
+  -d '{"title": "first note", "content": "hello pinolo"}'
 
 # list notes
 curl http://localhost:3000/notes
@@ -55,23 +85,19 @@ curl http://localhost:3000/notes/<id>
 # update
 curl -X PATCH http://localhost:3000/notes/<id> \
   -H "Content-Type: application/json" \
-  -d '{"title": "titolo aggiornato"}'
+  -d '{"title": "updated title"}'
 
 # delete
 curl -X DELETE http://localhost:3000/notes/<id>
 ```
 
-## Telegram bot
+A `GET /health` endpoint returns `{"status": "ok"}`.
 
-Authorized chat IDs live in the `telegram_users` table:
+## Limits
 
-```bash
-docker compose exec postgres psql -U myuser -d mydb -c \
-  "INSERT INTO telegram_users (chat_id, username) VALUES (mychatid, 'myusername');"
-```
-
-Check the bot's identity:
-
-```bash
-npx tsx --env-file=.env src/scripts/bot-info.ts
-```
+- **The REST API has no authentication**, and it listens on all interfaces. Run it only on a trusted network.
+- Only the first tool call of a model reply is executed.
+- There is no conversation memory: each message is handled on its own.
+- Tool arguments coming from the model are not validated yet.
+- There are no automated tests. `src/scripts/test-tool-calling.ts` sends one request to check how the model answers.
+- Answer quality depends on the model you run locally.
